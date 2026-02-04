@@ -72,6 +72,8 @@ id              [a-zA-Z][_0-9a-zA-Z]*
 
  /* Keywords */
 
+if       return yy::tiger_parser::make_IF(loc);
+then     return yy::tiger_parser::make_THEN(loc);
 else     return yy::tiger_parser::make_ELSE(loc);
 while    return yy::tiger_parser::make_WHILE(loc);
 for      return yy::tiger_parser::make_FOR(loc);
@@ -89,6 +91,14 @@ var      return yy::tiger_parser::make_VAR(loc);
 
  /* Strings */
 \" {BEGIN(STRING); string_buffer.clear();}
+ /* Integers */
+0|[1-9][0-9]* {
+  long value = strtol(yytext, nullptr, 10);
+  return yy::tiger_parser::make_INT(static_cast<int>(value), yy::location{});
+}
+
+
+
 
 <STRING>{
     /* \" and \\ */

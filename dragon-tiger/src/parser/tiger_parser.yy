@@ -81,6 +81,7 @@ using utils::nl;
 
 %token <Symbol> ID "id"
 %token <Symbol> STRING "string"
+%token <int> INT "integer"
 
 // Declare the nonterminals types
 
@@ -96,6 +97,8 @@ using utils::nl;
 %type <std::vector<Expr *>> arguments nonemptyarguments;
 
 %type <Expr *> program;
+%type <Expr *> intExpr;
+%type <Expr *> ifExpr;
 
 %type <boost::optional<Symbol>> typeannotation;
 
@@ -103,7 +106,12 @@ using utils::nl;
 
 // Declare precedence rules
 
-%nonassoc FUNCTION VAR TYPE DO OF ASSIGN;
+%nonassoc FUNCTION VAR TYPE DO OF ASSIGN THEN ELSE;
+%left OR;
+%left AND;
+%nonassoc EQ NEQ LT LE GT GE;
+%left PLUS MINUS;
+%left TIMES DIVIDE;
 %left UMINUS;
 
 // Declare grammar rules and production actions
@@ -118,6 +126,7 @@ decl: varDecl { $$ = $1; }
 ;
 
 expr: stringExpr { $$ = $1; }
+   | intExpr { $$ = $1; }
    | seqExpr { $$ = $1; }
    | var { $$ = $1; }
    | callExpr { $$ = $1; }
@@ -128,6 +137,7 @@ expr: stringExpr { $$ = $1; }
    | forExpr { $$ = $1; }
    | breakExpr { $$ = $1; }
    | letExpr { $$ = $1; }
+   | ifExpr { $$ = $1; }
 ;
 
 varDecl: VAR ID typeannotation ASSIGN expr
@@ -142,6 +152,9 @@ funcDecl: FUNCTION ID LPAREN params RPAREN typeannotation EQ expr
 
 stringExpr: STRING
   { $$ = new StringLiteral(@1, $1); }
+;
+intExpr: INT
+    { $$ = new IntegerLiteral(@1, $1);}
 ;
 
 var : ID
@@ -174,6 +187,14 @@ opExpr: expr PLUS expr   { $$ = new BinaryOperator(@2, $1, $3, o_plus); }
                             new IfThenElse(@3, $3, new IntegerLiteral(nl, 1), new IntegerLiteral(nl, 0)),
                             new IntegerLiteral(nl, 0));
       }
+      | expr OR expr {
+        $$ = new IfThenElse(@2, $1,
+        new IntegerLiteral(nl, 1),
+        new IfThenElse(@3, $3,
+            new IntegerLiteral(nl, 1),
+            new IntegerLiteral(nl, 0)));
+        }
+
 ;
 
 
@@ -244,6 +265,17 @@ decls: { $$ = std::vector<Decl *>();}
 
 param: ID COLON ID { $$ = new VarDecl(@1, $1, $3, nullptr); }
 ;
+ifExpr
+  : IF expr THEN expr ELSE expr
+    { $$ = new IfThenElse(@1, $2, $4, $6); }
+
+  | IF expr THEN expr %prec THEN
+    {
+      auto empty_seq = new Sequence(@1, std::vector<Expr*>{});
+      $$ = new IfThenElse(@1, $2, $4, empty_seq);
+    }
+  ;
+
 
 typeannotation: { $$ = boost::none; }
   | COLON ID { $$ = $2; }
